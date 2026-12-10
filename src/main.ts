@@ -1,92 +1,74 @@
-// Application information
-const appName = "Task Tracker";
-const appVersion = "1.0.0";
+// Task collection
+const tasks: string[] = [
+  "Learn TypeScript",
+  "Practice CSS",
+  "Learn Git",
+  "Update portfolio",
+  "Read documentation",
+];
 
-// Task information // 
-const taskTitle = "Learn TypeScript";
-const taskDescription = "Practice TypeScript fundamentals";
-const priority: number = 3;
-const estimatedMinutes = 60;
+// Add a task
+const newTask = "Learn React";
 
-let spentMinutes = 20;
-let isCompleted = false;
-
-// Handle missing information
-const displayTitle = taskTitle || "Untitled task";
-const displayDescription = taskDescription || "No description provided";
-
-// Calculate time information
-let remainingMinutes = estimatedMinutes - spentMinutes;
-let exceededMinutes = 0;
-
-const timeUsedPercentage = (spentMinutes / estimatedMinutes) * 100;
-
-// Handle exceeded time
-if (remainingMinutes < 0) {
-    exceededMinutes = -remainingMinutes;
-    remainingMinutes = 0;
+if (!tasks.includes(newTask)) {
+  tasks.push(newTask);
+  console.log(`Task added: ${newTask}`);
+} else {
+  console.log("Task already exists!");
 }
-// Determine task status
-const status = isCompleted ? "Completed" : "Not completed";
+// Remove a task
+const taskToRemove = "Practice CSS";
+const index = tasks.indexOf(taskToRemove);
 
-// Determine priority label
-let priorityLabel: string;
-
-switch (priority) {
-    case 1:
-        priorityLabel = "Low";
-        break;
-
-    case 2:
-        priorityLabel = "Medium";
-        break;
-
-    case 3:
-        priorityLabel = "High";
-        break;
-
-    default:
-        priorityLabel = "Unknown";
+if (index !== -1) {
+  tasks.splice(index, 1);
+  console.log(`Task removed: ${taskToRemove}`);
+} else {
+  console.log("Task not found!");
 }
 
-// Display task information
+// Search for a task
+const searchTask = "Learn Git";
+
+console.log(`\nSearch: ${searchTask}`);
+
+if (tasks.includes(searchTask)) {
+  console.log("Result: Task found!");
+} else {
+  console.log("Result: Task not found!");
+}
+
+// Display task list
 console.log(`
 ================================
-${appName} – Version ${appVersion}
-================================
-
-Title: ${displayTitle}
-Description: ${displayDescription}
-
-Priority: ${priorityLabel}
-Status: ${status}
-
---------------------------------
-Time information
---------------------------------
-
-Estimated time: ${estimatedMinutes} minutes
-Spent time: ${spentMinutes} minutes
-Remaining time: ${remainingMinutes} minutes
-Exceeded time: ${exceededMinutes} minutes
-Time used: ${timeUsedPercentage}%
-
+          TASK TRACKER
 ================================
 `);
 
-// Display priority warning
-if (priority === 3 && !isCompleted) {
-    console.log("Warning: This task has high priority!");
+if (tasks.length === 0) {
+  console.log("No tasks available.");
+} else {
+  for (let i = 0; i < tasks.length; i++) {
+    console.log(`${i + 1}. ${tasks[i]}`);
+  }
 }
 
-// Display time warnings
-if (spentMinutes > estimatedMinutes) {
-    console.log("Warning: Estimated time exceeded!");
-} else if (spentMinutes === estimatedMinutes && !isCompleted) {
-    console.log("Warning: No estimated time remaining!");
-}
+// Display statistics
+console.log(`
+--------------------------------
+Total tasks: ${tasks.length}
+================================
+`);
 
-// Display completion message
-if (isCompleted) {
-    console.log("Great job! This task is completed.");
-}
+// Create a backup of the task list
+const backupTasks = [...tasks];
+
+// Modify the backup
+backupTasks.push("Learn Python");
+
+// Display original and backup
+console.log("Original tasks:");
+console.log(tasks);
+
+console.log("\nBackup tasks:");
+console.log(backupTasks);
