@@ -156,7 +156,8 @@ function removeTask(id: string): void {
 
 // Search for tasks
 function searchTasks(query: string): Task[] {
-  const searchQuery = query.toLowerCase();
+  // Remove extra spaces and convert the search text to lowercase
+  const searchQuery = query.trim().toLowerCase();
 
   return tasks.filter((task) => task.title.toLowerCase().includes(searchQuery));
 }
@@ -218,6 +219,41 @@ function getStatusLabel(status: TaskStatus): string {
 function getBackup(): Task[] {
   return structuredClone(tasks);
 }
+
+// Get the tasks that match the search and filters
+function getVisibleTasks(): Task[] {
+  // Find the search field and filter dropdowns
+  const searchInput = document.querySelector<HTMLInputElement>("#task-search");
+
+  const statusFilter =
+    document.querySelector<HTMLSelectElement>("#status-filter");
+
+  const priorityFilter =
+    document.querySelector<HTMLSelectElement>("#priority-filter");
+
+  // Read the current search and filter values
+  const query = searchInput?.value ?? "";
+
+  const status = statusFilter?.value ?? "all";
+  const priority = priorityFilter?.value ?? "all";
+
+  // Find tasks that match the search text
+  let visibleTasks = searchTasks(query);
+
+  // Filter tasks by the selected status
+  if (status !== "all") {
+    visibleTasks = visibleTasks.filter((task) => task.status === status);
+  }
+
+  // Filter tasks by the selected priority
+  if (priority !== "all") {
+    visibleTasks = visibleTasks.filter((task) => task.priority === priority);
+  }
+
+  // Return the tasks that match all active filters
+  return visibleTasks;
+}
+
 // ========================================
 // Rendering
 // ========================================
@@ -294,31 +330,95 @@ function createTaskCard(task: Task): HTMLLIElement {
   }
 
   taskCard.append(time);
+  // A container for the task controls
+  const actions = document.createElement("div");
+  actions.classList.add("task-actions");
+
+  // A status dropdown with a unique ID
+  const statusSelect = document.createElement("select");
+  statusSelect.id = `status-${task.id}`;
+
+  statusSelect.setAttribute("aria-label", `Change status for ${task.title}`);
+
+  // Define the available task statuses
+  const statuses: TaskStatus[] = ["todo", "in-progress", "completed"];
+
+  // Added each status as an option in the dropdown
+  statuses.forEach((status) => {
+    const option = document.createElement("option");
+
+    option.value = status;
+    option.textContent = getStatusLabel(status);
+
+    statusSelect.append(option);
+  });
+  // Show the current status of the task
+  statusSelect.value = task.status;
+  // Listen for changes in the status dropdown
+  statusSelect.addEventListener("change", () => {
+    const newStatus = statusSelect.value;
+
+    // Check that the selected status is valid
+    if (
+      newStatus === "todo" ||
+      newStatus === "in-progress" ||
+      newStatus === "completed"
+    ) {
+      // Update the task and refresh the interface
+      updateTaskStatus(task.id, newStatus);
+      renderApp();
+    }
+  });
+
+  // The Delete button
+  const deleteButton = document.createElement("button");
+
+  deleteButton.type = "button";
+  deleteButton.textContent = "Delete";
+
+  deleteButton.classList.add("button", "button-danger");
+
+  deleteButton.setAttribute("aria-label", `Delete ${task.title}`);
+  // Remove the task when the user clicks Delete
+  deleteButton.addEventListener("click", () => {
+    removeTask(task.id);
+    renderApp();
+  });
+  // Add the controls to the task card
+  actions.append(statusSelect, deleteButton);
+  taskCard.append(actions);
 
   return taskCard;
 }
 
+// Show the tasks in the browser
 function renderTasks(taskList: Task[] = tasks): void {
+  // Find the elements needed to display the tasks
   const taskListElement = document.querySelector("#task-list");
 
   const emptyState = document.querySelector<HTMLElement>("#empty-state");
   const taskCountElement = document.querySelector("#task-count");
 
+  // Stop if the required elements are missing
   if (!taskListElement || !emptyState) {
     return;
   }
 
+  // Remove old task cards to avoid duplicates
   taskListElement.replaceChildren();
 
-  const taskCount = taskList.length;
+  // Count the tasks that match the search and filters
+  const taskCount = getTaskCount(taskList);
 
+  // Show the number of visible tasks
   if (taskCountElement) {
     taskCountElement.textContent =
       taskCount === 1 ? "1 task" : `${taskCount} tasks`;
   }
-
+  // Show the empty message when there are no visible tasks
   emptyState.hidden = taskList.length !== 0;
 
+  // Create and display a card for each visible task
   taskList.forEach((task) => {
     const taskCard = createTaskCard(task);
     taskListElement.append(taskCard);
@@ -333,6 +433,8 @@ function renderStatistics(): void {
   const inProgressTasks = getTasksByStatus("in-progress").length;
 
   const completedTasks = getCompletedTasks().length;
+  const completionRate =
+    totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
 
   const totalElement = document.querySelector("#total-tasks");
 
@@ -341,6 +443,12 @@ function renderStatistics(): void {
   const inProgressElement = document.querySelector("#in-progress-tasks");
 
   const completedElement = document.querySelector("#completed-tasks");
+
+  const completionRateElement = document.querySelector("#completion-rate");
+
+  const progressElement = document.querySelector<HTMLProgressElement>(
+    "#completion-progress",
+  );
 
   if (totalElement) {
     totalElement.textContent = String(totalTasks);
@@ -357,12 +465,62 @@ function renderStatistics(): void {
   if (completedElement) {
     completedElement.textContent = String(completedTasks);
   }
+  // Show the completion percentage
+  if (completionRateElement) {
+    completionRateElement.textContent = `${completionRate}%`;
+  }
+  // Update the progress bar
+  if (progressElement) {
+    progressElement.value = completionRate;
+    progressElement.textContent = `${completionRate}%`;
+  }
+}
+
+// Update the application interface
+function renderApp(): void {
+  // Show visible tasks and update the statistics
+  renderTasks(getVisibleTasks());
+  renderStatistics();
+}
+
+// ========================================
+// Event handling
+// ========================================
+
+// Set up the event listeners
+function initializeEvents(): void {
+  // Find the search field
+  const searchInput = document.querySelector<HTMLInputElement>("#task-search");
+  // Enable search and update the list when the user types
+  if (searchInput) {
+    searchInput.disabled = false;
+    searchInput.addEventListener("input", renderApp);
+  }
+
+  // Find the status filter
+  const statusFilter =
+    document.querySelector<HTMLSelectElement>("#status-filter");
+  // Enable the status filter and listen for changes
+  if (statusFilter) {
+    statusFilter.disabled = false;
+    statusFilter.addEventListener("change", renderApp);
+  }
+  // Find the priority filter
+  const priorityFilter =
+    document.querySelector<HTMLSelectElement>("#priority-filter");
+
+  // Enable the priority filter and listen for changes
+  if (priorityFilter) {
+    priorityFilter.disabled = false;
+    priorityFilter.addEventListener("change", renderApp);
+  }
 }
 
 // ========================================
 // Application
 // ========================================
 
+// Create the initial tasks
 const firstTask = addTask(
   "Learn TypeScript",
   "high",
@@ -377,7 +535,7 @@ const secondTask = addTask(
   "Practice Flexbox and Grid",
 );
 
-addTask("Learn Git", "low", 30);
+const thirdTask = addTask("Learn Git", "low", 30);
 
 const fourthTask = addTask(
   "Update portfolio",
@@ -386,7 +544,9 @@ const fourthTask = addTask(
   "Add recent projects to portfolio",
 );
 
+// Set the initial task statuses and spent time
 if (firstTask) {
+  updateTaskStatus(firstTask.id, "completed");
   addSpentTime(firstTask.id, 70);
 }
 
@@ -395,9 +555,14 @@ if (secondTask) {
   addSpentTime(secondTask.id, 20);
 }
 
+if (thirdTask) {
+  addSpentTime(thirdTask.id, 15);
+}
+
 if (fourthTask) {
   updateTaskStatus(fourthTask.id, "completed");
 }
 
-renderTasks();
-renderStatistics();
+// Set up event listeners and display the application
+initializeEvents();
+renderApp();
